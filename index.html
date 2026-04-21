@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Santral Kampüs Soundwalk</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        body, html { margin: 0; padding: 0; height: 100%; font-family: sans-serif; }
+        #map { height: 100vh; width: 100vw; background: #f0f0f0; display: none; }
+        #setup-screen { 
+            display: flex; flex-direction: column; align-items: center; 
+            justify-content: center; height: 100vh; background: #333; color: white;
+            text-align: center; padding: 20px;
+        }
+        .upload-btn {
+            background: #007bff; color: white; padding: 15px 30px; 
+            border-radius: 5px; cursor: pointer; margin-top: 20px; font-weight: bold;
+        }
+        .info-panel {
+            position: absolute; top: 10px; left: 50px; z-index: 1000;
+            background: white; padding: 10px; border-radius: 5px; box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+        }
+    </style>
+</head>
+<body>
+
+<!-- Başlangıçta Haritayı Seçme Ekranı -->
+<div id="setup-screen">
+    <h1>Santral Kampüsü Ses Haritası</h1>
+    <p>Tarayıcı güvenliği nedeniyle lütfen klasördeki <b>map.png</b> dosyasını bir kez seçin:</p>
+    <label for="map-selector" class="upload-btn">Harita Dosyasını (map.png) Seç</label>
+    <input type="file" id="map-selector" accept="image/*" style="display:none">
+</div>
+
+<div class="info-panel" id="ui-panel" style="display:none;">
+    <b>Kullanım:</b> Haritaya tıklayarak o noktaya ses yükleyebilirsiniz.
+</div>
+
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+    const mapSelector = document.getElementById('map-selector');
+    const setupScreen = document.getElementById('setup-screen');
+    const mapDiv = document.getElementById('map');
+    const uiPanel = document.getElementById('ui-panel');
+
+    let map;
+
+    mapSelector.onchange = function(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(event) {
+            const imgUrl = event.target.result;
+            const img = new Image();
+            img.src = imgUrl;
+
+            img.onload = function() {
+                // Harita kurulumu
+                setupScreen.style.display = 'none';
+                mapDiv.style.display = 'block';
+                uiPanel.style.display = 'block';
+
+                initMap(imgUrl, this.width, this.height);
+            };
+        };
+        reader.readAsDataURL(file);
+    };
+
+    function initMap(url, w, h) {
+        map = L.map('map', {
+            crs: L.CRS.Simple,
+            minZoom: -2
+        });
+
+        const bounds = [[0, 0], [h, w]];
+        L.imageOverlay(url, bounds).addTo(map);
+        map.fitBounds(bounds);
+
+        // Tıklama ile ses ekleme
+        map.on('click', function(e) {
+            const coord = e.latlng;
+            const popupContent = `
+                <div style="width:200px">
+                    <strong>Bu noktaya ses yükle:</strong><br><br>
+                    <input type="file" id="audioInput" accept="audio/*"><br><br>
+                    <button onclick="saveSound(${coord.lat}, ${coord.lng})">Kaydet</button>
+                </div>
+            `;
+            L.popup().setLatLng(coord).setContent(popupContent).openOn(map);
+        });
+    }
+
+    function saveSound(lat, lng) {
+        const fileInput = document.getElementById('audioInput');
+        if (!fileInput.files[0]) return alert("Lütfen bir ses dosyası seçin.");
+
+        const audioURL = URL.createObjectURL(fileInput.files[0]);
+        const marker = L.marker([lat, lng]).addTo(map);
+        
+        marker.bindPopup(`
+            <div>
+                <b>Kayıt Noktası</b><br>
+                <audio controls src="${audioURL}" style="width:200px; margin-top:10px;"></audio>
+            </div>
+        `).openPopup();
+    }
+</script>
+
+</body>
+</html>
